@@ -16,7 +16,7 @@ jobs:
     permissions:
       contents: read
       packages: write
-    uses: ./.github/workflows/deploy.yml
+    uses: ./.github/workflows/deploy.yaml
     with:
       service_name: reports-api
       environment: ${{ inputs.environment || (github.ref_name == 'main' && 'production' || 'qa') }}

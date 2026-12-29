@@ -21,7 +21,6 @@ jobs:
       - name: Validar ambiente
         env:
           TARGET: ${{ inputs.environment }}
-          VERSION: ${{ inputs.version || format('v{0}', github.run_number) }}
         run: |
           case "$TARGET" in
             qa|production) echo "Ambiente: $TARGET" ;;
@@ -47,7 +46,7 @@ jobs:
     env:
       SERVICE: ${{ inputs.service_name }}
       TARGET: ${{ inputs.environment }}
-      VERSION: v${{ github.run_number }}
+      VERSION: ${{ inputs.version || format('v{0}', github.run_number) }}
     steps:
       - uses: actions/checkout@v7
 

@@ -9,6 +9,10 @@ on:
       environment:
         type: string
         required: true
+      version:
+        type: string
+        required: false
+        default: ''
 
 jobs:
   validate:
@@ -17,6 +21,7 @@ jobs:
       - name: Validar ambiente
         env:
           TARGET: ${{ inputs.environment }}
+          VERSION: ${{ inputs.version || format('v{0}', github.run_number) }}
         run: |
           case "$TARGET" in
             qa|production) echo "Ambiente: $TARGET" ;;
@@ -64,7 +69,14 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Construir y publicar
+        if: inputs.version == ''
         run: skaffold build --default-repo="$REPO" -t "$VERSION" --push --file-output=build.json
+
+      - name: Reutilizar imagen publicada
+        if: inputs.version != ''
+        run: |
+          [[ "$VERSION" =~ ^v[0-9]+$ ]] || { echo "::error::Versión no válida: $VERSION"; exit 1; }
+          printf '{"builds":[{"imageName":"%s","tag":"%s"}]}' "$SERVICE" "$IMAGE" > build.json
 
       - uses: helm/kind-action@v1
         with:

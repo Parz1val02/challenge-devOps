@@ -314,4 +314,4 @@ La revisión 1 pasa a ser la 3 y la variable `DEMO` desaparece.
 
 `rollout undo` es una medida de emergencia: no revierte el ConfigMap ni los datos de MongoDB, y no cambia el repositorio. Después se debe corregir en Git y volver a desplegar. El `Warning` de la captura se refiere justamente a esta diferencia entre el clúster y lo aplicado con `kubectl apply`.
 
-El clúster del workflow es efímero, por lo que en CI la mejora pendiente es redesplegar una versión ya publicada en GHCR.
+El clúster del workflow es efímero, por lo que en CI la mejora es redesplegar una versión ya publicada en GHCR. Para volver a una versión publicada ejecutar manualmente el wrokflow `CD`, indicando el ambiente y la versión (vN). Se redespliega esa imagen sin reconstruirla, con los manifiestos de la rama elegida.

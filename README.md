@@ -230,7 +230,7 @@ curl -i -X POST localhost:8080/reports \
 
 ### Troubleshooting de `broken-deployment`
 
-Los errores descritos se encuentran corregidos en los manifiestos originales de la rama `broken-deployment`
+Los errores descritos se encuentran corregidos en los manifiestos de la carpeta `broken-deployment`
 
 #### Error 1: la imagen no se puede descargar
 
@@ -264,16 +264,54 @@ Los errores descritos se encuentran corregidos en los manifiestos originales de 
 - **Comandos:** `kubectl port-forward -n devops-test svc/reports-api 8080:80`
 - **Causa:** el service definía `targetPort: 8080`, pero el contenedor escucha en el puerto 3000
 ![Error 4](docs/Error4.png)
-- **Corrección:** cambiar `targetPort: 3000`, aplicar el service y reiniciar los pods  `kubectl rollout restart deployment/reports-api -n devops-test`
+- **Corrección:** cambiar `targetPort: 3000` en el service
 
-#### Verificación
+#### Verificación y observabilidad
+
+Resultado: se verifican los logs, eventos y estado. Todos los pods listos en estado `1/1 Running` y el endpoint `/ready` responde `HTTP 200 OK` a través del service
+
+`kubectl get pods,deployments,svc -n devops-test`
+![Valid 1](docs/valid1.png)
+
+`kubectl run curl -n devops-test --rm -it --restart=Never --image=curlimages/curl -- curl -i http://reports-api/ready`
+![Valid 2](docs/valid2.png)
+
+`kubectl logs deployment/reports-api -n devops-test`
+![Valid 3](docs/valid3.png)
+
+`kubectl get events -n devops-test --sort-by=.lastTimestamp`
+![Valid 4](docs/valid4.png)
+
+### Pipeline y versionado
+
+`cd.yaml` define los disparadores (`feature/**` y `fix/**` a QA, `main` a producción, o manual) y llama a `deploy.yaml`, que valida el ambiente, ejecuta lint y pruebas, publica la imagen en GHCR, genera y valida los manifiestos, despliega en kind y verifica los endpoints de la API con `scripts/smoke-test.sh`.
+
+Cada imagen se etiqueta `v<run_number>`. La numeración es incremental y puede tener saltos si una ejecución falla.
+
+### Rollback
+
+Probado en el clúster local, en `reports-production`.
+
+**1. Generar una nueva revisión.** Se agrega una variable de prueba (`DEMO=2`), lo que cambia el deployment y crea la revisión 2.
 
 ```bash
-kubectl get pods,endpointslices -n devops-test
-kubectl run curl -n devops-test --rm -it --restart=Never \
-  --image=curlimages/curl -- curl -i http://reports-api/ready
+kubectl set env deployment/reports-api -n reports-production DEMO=2
+kubectl rollout history deployment/reports-api -n reports-production
 ```
-![Ready 1.1](docs/Ready1.1.png)
-![Ready 1.2](docs/Ready1.2.png)
 
-Resultado: todos los pods listos en estado `1/1 Running` y el endpoint `/ready` responde `HTTP 200 OK` a través del Service
+![Creación de la revisión 2](docs/rollback1.png)
+
+**2. Volver a la versión anterior.**
+
+```bash
+kubectl rollout undo deployment/reports-api -n reports-production
+kubectl rollout status deployment/reports-api -n reports-production
+```
+
+![Rollback aplicado](docs/rollback2.png)
+
+La revisión 1 pasa a ser la 3 y la variable `DEMO` desaparece.
+
+`rollout undo` es una medida de emergencia: no revierte el ConfigMap ni los datos de MongoDB, y no cambia el repositorio. Después se debe corregir en Git y volver a desplegar. El `Warning` de la captura se refiere justamente a esta diferencia entre el clúster y lo aplicado con `kubectl apply`.
+
+El clúster del workflow es efímero, por lo que en CI la mejora pendiente es redesplegar una versión ya publicada en GHCR.

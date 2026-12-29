@@ -10,6 +10,10 @@ on:
         type: choice
         options: [qa, production]
         required: true
+      version:
+        description: Versión ya publicada (ej. v3). Vacío para construir una nueva
+        type: string
+        required: false
 
 jobs:
   deploy:
@@ -20,3 +24,4 @@ jobs:
     with:
       service_name: reports-api
       environment: ${{ inputs.environment || (github.ref_name == 'main' && 'production' || 'qa') }}
+      version: ${{ inputs.version || '' }}

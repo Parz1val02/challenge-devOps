@@ -64,7 +64,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Construir y publicar
-        run: skaffold build --default-repo="$REPO" -t "$VERSION" --push
+        run: skaffold build --default-repo="$REPO" -t "$VERSION" --push --file-output=build.json
 
       - uses: helm/kind-action@v1
         with:
@@ -72,10 +72,11 @@ jobs:
 
       - name: Generar manifiestos
         run: |
-          skaffold render -p "$TARGET" --default-repo="$REPO" --images "$IMAGE" \
-            --digest-source=none --output rendered.yaml
+          sed -i -E 's/@sha256:[0-9a-f]{64}//g' build.json
+          cat build.json
+          skaffold render -p "$TARGET" -a build.json --digest-source=none --output rendered.yaml
+          grep "image:" rendered.yaml
           grep -F "image: $IMAGE" rendered.yaml
-
       - name: Validar manifiestos
         run: kubectl apply --dry-run=client -f rendered.yaml
 
